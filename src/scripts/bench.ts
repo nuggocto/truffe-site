@@ -95,6 +95,17 @@ function rejection(peak: Run['candidates'][number] | undefined) {
   }
 }
 
+function candidateLabel(peak: Run['candidates'][number]) {
+  if (peak.status === 'candidate_pci' && peak.pci != null) return 'PCI ' + peak.pci
+  switch (peak.status) {
+    case 'ambiguous_pss': return 'Ambiguous PSS'
+    case 'incomplete_window': return 'Short capture'
+    case 'pss_only': return 'PSS only'
+    case 'ambiguous_sss': return 'Ambiguous SSS'
+    default: return peak.status
+  }
+}
+
 function broadcast(live: LiveRun) {
   const { mib } = live
   if (!mib) return '<p class="mono">No complete PCI candidate for PBCH.</p>'
@@ -145,10 +156,12 @@ function render() {
       detail = peak ? 'PSS start · ' + run.candidates.map(c => number(c.sample_index)).join(' and ') : 'No retained peak'
     } else if (rejected) {
       description = rejected[1]
-      detail = peak ? 'No PCI assigned to this peak.' : 'No PCI assigned.'
+      detail = run.candidates.length > 1
+        ? run.candidates.map(c => `${candidateLabel(c)} · Sample ${number(c.sample_index)} · ${hz(c.cfo_hz)}`).join('<br>')
+        : peak ? 'No PCI assigned to this peak.' : 'No PCI assigned.'
     } else {
       description = `The receiver combines both identities. 3 × ${peak.n_id_1} + ${peak.n_id_2} gives a candidate physical cell ID.`
-      detail = run.candidates.map(c => `Sample ${number(c.sample_index)} · ${hz(c.cfo_hz)}`).join('<br>')
+      detail = run.candidates.map(c => `${candidateLabel(c)} · Sample ${number(c.sample_index)} · ${hz(c.cfo_hz)}`).join('<br>')
     }
   }
 
@@ -183,6 +196,7 @@ const cfo = field('cfo')
 const snr = element('snr') as HTMLSelectElement
 const channel = element('channel') as HTMLSelectElement
 let receiver: Promise<Receiver> | undefined
+let runToken = 0
 
 function showEvidence(visible: boolean) {
   element('evidence').hidden = element('stages').hidden = !visible
@@ -205,6 +219,7 @@ function configure() {
 }
 
 async function runLive() {
+  const token = ++runToken
   configure()
   runtime.classList.remove('error')
   showEvidence(false)
@@ -222,7 +237,11 @@ async function runLive() {
       })
     }
     const rx = await receiver
-    if (lab.hidden) return
+    if (token !== runToken || lab.hidden) return
+    if (!lab.checkValidity()) {
+      runtime.textContent = 'Check the highlighted field.'
+      return
+    }
 
     const code = Number(profile.value)
     const eq = field('equalize').checked
@@ -234,7 +253,7 @@ async function runLive() {
       }
       checkSize(file.size, rx.maxSamples)
       const bytes = new Uint8Array(await file.arrayBuffer())
-      if (lab.hidden || source.value !== 'file' || file !== field('samples').files?.[0]) return
+      if (token !== runToken || lab.hidden) return
       run = rx.run(code, bytes, eq)
     } else {
       run = rx.run(code, source.value === 'noise' ? 'noise' : {
@@ -250,6 +269,7 @@ async function runLive() {
     showEvidence(true)
     render()
   } catch (error) {
+    if (token !== runToken || lab.hidden) return
     runtime.classList.add('error')
     runtime.textContent = error instanceof Error ? error.message : 'Could not run the receiver.'
   }
@@ -270,6 +290,7 @@ function mode(live: boolean) {
     stage = 4
     void runLive()
   } else {
+    runToken += 1
     stage = 1
     showEvidence(true)
     showSaved()
@@ -278,6 +299,14 @@ function mode(live: boolean) {
 
 element('live-mode').onclick = () => mode(true)
 element('saved-mode').onclick = () => mode(false)
+lab.oninput = () => {
+  if (!lab.checkValidity()) {
+    runToken += 1
+    showEvidence(false)
+    runtime.classList.remove('error')
+    runtime.textContent = 'Check the highlighted field.'
+  }
+}
 lab.onchange = runLive
 lab.onsubmit = event => { event.preventDefault(); void runLive() }
 tabs.forEach((tab,i) => tab.onclick = () => { stage = i; render() })
