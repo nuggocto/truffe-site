@@ -24,7 +24,7 @@ import Mark from './Mark.astro'
       </dl>
     </div>
     <div class="lessons">
-      <h2>What we learned</h2>
+      <h2>What I learned</h2>
       <details open>
         <summary>Phase can jump between symbols</summary>
         <p>On real broadcasts, the phase can step at each OFDM symbol boundary (TS 38.211 §5.4). Adding pilots across symbols can cancel the signal. Truffe compares adjacent DM-RS pilots within each symbol by lag-1 differential correlation, then interpolates the channel separately for each symbol.</p>
@@ -39,7 +39,7 @@ import Mark from './Mark.astro'
       </details>
       <details>
         <summary>Noise always has a highest score</summary>
-        <p>An energy floor keeps silence out of the division. Then each signal must score at least 0.15 and beat the next identity by 2×. To test SSS rejection, we put a real PSS in noise. Noise alone rarely gets that far.</p>
+        <p>An energy floor keeps silence out of the division. Then each signal must score at least 0.15 and beat the next identity by 2×. To test SSS rejection, I put a real PSS in noise. Noise alone rarely gets that far.</p>
       </details>
       <details>
         <summary>Roundoff moved the peak</summary>
