@@ -38,10 +38,10 @@ const card = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3
   </defs>
   <image x="508" y="65" width="665" height="499" mask="url(#edges)" xlink:href="data:image/png;base64,${painting.toString('base64')}"/>
   <path d="M52 48H1148M52 54H1148M52 576H1148M52 582H1148" stroke="#8c6a32" stroke-width="1.4"/>
-  ${line(mono, 23, 80, 146, 'TRUFFE  /  0.1.0', '#a64832')}
+  ${line(mono, 23, 80, 146, 'TRUFFE  /  1.0.0', '#a64832')}
   ${line(title, 79, 75, 261, 'Find the signal')}
   ${line(italic, 79, 75, 344, 'in the noise.', '#a64832')}
   <path d="M80 439h80l9-4 5 7 11-2 7-14 8 22 13-65 9 74 9-27 6 10 5-6 10 5h175" stroke="#2e6a5b" fill="none" stroke-width="3"/>
-  ${line(mono, 23, 80, 512, 'Offline 5G NR sync in Zig', '#233d54')}
+  ${line(mono, 23, 80, 512, '5G NR receiver in Zig', '#233d54')}
 </svg>`
 await Bun.write('public/og.png', new Resvg(card).render().asPng())
