@@ -311,9 +311,9 @@ lab.oninput = () => {
     runtime.textContent = 'Check the highlighted field.'
   }
 }
-lab.onfocusout = () => {
+lab.addEventListener('focusout', () => {
   if (invalidated && lab.checkValidity()) void runLive()
-}
+})
 lab.onchange = runLive
 lab.onsubmit = event => { event.preventDefault(); void runLive() }
 tabs.forEach((tab,i) => tab.onclick = () => { stage = i; render() })
