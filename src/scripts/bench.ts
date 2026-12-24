@@ -197,6 +197,7 @@ const snr = element('snr') as HTMLSelectElement
 const channel = element('channel') as HTMLSelectElement
 let receiver: Promise<Receiver> | undefined
 let runToken = 0
+let invalidated = false
 
 function showEvidence(visible: boolean) {
   element('evidence').hidden = element('stages').hidden = !visible
@@ -220,6 +221,7 @@ function configure() {
 
 async function runLive() {
   const token = ++runToken
+  invalidated = false
   configure()
   runtime.classList.remove('error')
   showEvidence(false)
@@ -291,6 +293,7 @@ function mode(live: boolean) {
     void runLive()
   } else {
     runToken += 1
+    invalidated = false
     stage = 1
     showEvidence(true)
     showSaved()
@@ -302,10 +305,14 @@ element('saved-mode').onclick = () => mode(false)
 lab.oninput = () => {
   if (!lab.checkValidity()) {
     runToken += 1
+    invalidated = true
     showEvidence(false)
     runtime.classList.remove('error')
     runtime.textContent = 'Check the highlighted field.'
   }
+}
+lab.onfocusout = () => {
+  if (invalidated && lab.checkValidity()) void runLive()
 }
 lab.onchange = runLive
 lab.onsubmit = event => { event.preventDefault(); void runLive() }
