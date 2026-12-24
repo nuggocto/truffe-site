@@ -1,0 +1,50 @@
+---
+import Command from './Command.astro'
+import Divider from './Divider.astro'
+const repo = 'https://github.com/nuggocto/truffe'
+const release = repo + '/blob/v0.1.0/'
+---
+<section class="split" id="changelog">
+  <div>
+    <h2>Run locally</h2>
+    <p>Start on Linux with <a href="https://ziglang.org/download/">Zig 0.17.1</a> on your path. The headless tools need only the standard library.</p>
+    <Command command={`git clone --branch v0.1.0 ${repo}.git
+cd truffe
+zig build test
+zig build -Doptimize=safe`}/>
+    <p>The optional terminal demo fetches Vaxis. Press <code>1</code>–<code>6</code> to pick a capture, <code>g</code> to reveal truth, <code>t</code> to swap Dragon/Dawn themes, and <code>q</code> to quit.</p>
+    <Command command="zig build demo -Dtui=true -Doptimize=safe"/>
+  </div>
+  <div>
+    <h2>Changelog <em>0.1.0</em></h2>
+    <p>The first release searches offline captures for PSS timing and CFO, then tests 336 SSS identities per accepted peak. It reports up to eight candidates and leaves the PCI unset when evidence is weak, ambiguous or incomplete.</p>
+    <ul>
+      <li><code>generate</code>, <code>inspect</code>, <code>detect</code> and <code>compare</code> cover the capture workflow. Reports support JSON and CSV. Only the evaluator reads ground truth.</li>
+      <li>The converter handles raw SDR files and checks single-channel SigMF metadata. Schema v3 accepts <code>cf32_le</code> samples up to 16 MiB.</li>
+      <li>Tests pin the FR1 Case A profile, Release 17 v17.11.0, all 31 independent fixture files and the seven-point CFO grid. Both score thresholds are 0.15 with a 2× margin. The PSS and SSS energy floors are 1e-12 and 5.12e-10.</li>
+      <li>Direct and FFT searches agree within the <a href={release+'docs/book.md#release-profiling'}>published tolerances</a>. The optional Vaxis demo replays a search and exports HTML snapshots.</li>
+      <li>The <a href="#measurements">release studies</a> recovered 149/189 and 154/189 PCIs. All −10 dB trials failed, as did the dense six- and eight-tap tests at 0 dB. Published recordings yielded PCIs 1007 and 1.</li>
+    </ul>
+    <a href={release+'CHANGELOG.md'}>Full changelog ↗</a>
+  </div>
+</section>
+<footer>
+  <div class="inline"><img class="portrait" src="/art/rabasse-medallion.webp" width="1024" height="1024" loading="lazy" alt="Portrait of Rabasse"/><span class="large">Truffe</span></div>
+  <Divider/>
+  <div class="links">
+    <a href={repo}>GitHub ↗</a>
+    <a href={release+'docs/book.md'}>Receiver book</a>
+    <a href={release+'LICENSE'}>Apache-2.0</a>
+    <a href="#top">Back to top ↑</a>
+  </div>
+</footer>
+<style>
+  p, ul { margin-block: 1.25rem }
+  ul { padding-left: 1.15rem }
+  li { margin-bottom: .8rem; padding-left: .4rem }
+  li::marker, em { color: var(--red) }
+  footer, .links { display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap }
+  footer { padding-block: 2rem }
+  .portrait { width: 7rem }
+  @media(max-width: 900px) { footer, .links { justify-content: center } footer { flex-direction: column; gap: 1rem } }
+</style>

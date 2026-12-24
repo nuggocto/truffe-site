@@ -1,0 +1,28 @@
+---
+interface Props { command: string }
+---
+<div class="command">
+  <code>{Astro.props.command}</code>
+  <button aria-live="polite">Copy</button>
+</div>
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.command button').forEach(button => {
+    button.addEventListener('click', async () => {
+      const code = button.previousElementSibling!
+      try {
+        await navigator.clipboard.writeText(code.textContent!)
+        button.textContent = 'Copied'
+      } catch {
+        const selection = window.getSelection()
+        selection?.selectAllChildren(code)
+        button.textContent = 'Select & copy'
+      }
+      window.setTimeout(() => button.textContent = 'Copy', 2400)
+    })
+  })
+</script>
+<style>
+  .command { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1rem; color: var(--blue); background: #eaddc95c; border-block: 1px solid var(--pale) }
+  button { color: var(--jade); font-weight: 600 }
+  @media(max-width: 550px) { .command { flex-direction: column; align-items: start; gap: 0 } }
+</style>

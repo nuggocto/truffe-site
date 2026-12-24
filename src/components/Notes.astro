@@ -1,0 +1,64 @@
+---
+import Mark from './Mark.astro'
+---
+<section id="how">
+  <div class="intro">
+    <h2><Mark name="compass"/>How it works</h2>
+    <p>Truffe started with a simple question: how far can an offline 5G NR sync receiver go in plain Zig, using only the standard library?</p>
+  </div>
+  <div class="split">
+    <div>
+      <dl>
+        <dt>Read the I/Q samples</dt>
+        <dd>Start with a recording centered on the synchronization block. Truffe expects FR1 Case A, 15 kHz spacing, normal cyclic prefixes and 7.68 million complex samples per second.</dd>
+        <dt>Find the primary signal</dt>
+        <dd>Correlate each window with three primary synchronization signals (PSS) at seven frequencies. Keep up to eight peaks at least 512 samples apart.</dd>
+        <dt>Measure the frequency offset</dt>
+        <dd>The coarse grid spans ±7,500 Hz. The phase difference between two halves of the PSS gives a finer estimate of carrier-frequency offset (CFO). Correct the offset and repeat.</dd>
+        <dt>Extract the secondary signal</dt>
+        <dd>Advance 1,096 samples to the useful part of the Case A OFDM symbol. Correct its frequency, run a 512-point FFT and take the 127 secondary synchronization signal (SSS) bins.</dd>
+        <dt>Decide whether to report a PCI</dt>
+        <dd>Score 336 SSS sequences. Non-coherent scoring ignores a common phase rotation. A clear winner and the PSS identity give one of 1,008 physical cell IDs. Cells can reuse an ID.</dd>
+      </dl>
+    </div>
+    <div class="lessons">
+      <h2>What we learned</h2>
+      <details open>
+        <summary>Your own generator can hide your own bugs</summary>
+        <p>Give the generator and the detector the same flipped sign or index bug and every round trip still passes. Truffe keeps a separate carrier-summing fixture tool and checks its PSS/SSS signs and full 4×240 SSB grids against OCUDU.</p>
+      </details>
+      <details>
+        <summary>Noise always has a highest score</summary>
+        <p>An energy floor keeps silence out of the division. Then each signal must score at least 0.15 and beat the next identity by 2×. To test SSS rejection, we put a real PSS in noise. Noise alone rarely gets that far.</p>
+      </details>
+      <details>
+        <summary>Roundoff moved the peak</summary>
+        <p>Two starts tied at samples 36 and 544. FFT roundoff on the order of 1e-16 put the later one first, leaving too few samples for SSS. Truffe now scores near ties directly within a 2e-9 band before discarding nearby peaks.</p>
+      </details>
+      <details>
+        <summary>A strong impulse can erase a weak signal</summary>
+        <p>Subtracting a large impulse from a running energy sum can lose the small remainder to rounding. A van Herk–style scan adds the suffix of one chunk to the prefix of the next. It never has to subtract the impulse.</p>
+      </details>
+      <details>
+        <summary>Dense multipath breaks an unequalized SSS</summary>
+        <p>On mild 2-tap channels Truffe recovers 7/7 PCIs down to 0 dB. On dense 6- and 8-tap channels at 0 dB, frequency-selective fading drops PSS below 0.15 before SSS runs. Even with exact timing and frequency handed in, unequalized SSS recovers only 1/7 and 2/7.</p>
+      </details>
+      <p class="limit">Truffe works offline. It has no channel equalizer, live SDR input or PBCH, MIB or SIB decoder. A PCI alone cannot identify an operator.</p>
+      <a href="https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md">Read the receiver book ↗</a>
+    </div>
+  </div>
+</section>
+<style>
+  dl { border-left: 1px solid var(--rule); padding-left: 1.7rem; margin-left: .5rem }
+  dt { position: relative; font-weight: 600; color: var(--jade) }
+  dt::before { content: ''; position: absolute; width: .56rem; height: .56rem; outline: 1px solid var(--brass); border: 2px solid var(--paper); background: var(--brass); transform: rotate(45deg); left: -2.12rem; top: .48rem }
+  dd { margin-top: .32rem }
+  dd+dt { margin-top: 1.35rem }
+  .lessons h2 { font-style: italic; color: var(--red); margin-bottom: 1.4rem }
+  details { border-block-start: 1px solid var(--rule); padding-block: 1rem }
+  summary { cursor: pointer; color: var(--blue); font-weight: 600; display: flex; justify-content: space-between; gap: .6rem }
+  summary::after { content: '+'; color: var(--brass); font-family: var(--mono) }
+  details[open] summary::after { content: '−' }
+  details p { margin-top: .65rem }
+  .limit { margin: 0 0 1rem; border-top: 1px solid var(--rule); padding-top: 1.5rem; font-style: italic; color: var(--muted) }
+</style>

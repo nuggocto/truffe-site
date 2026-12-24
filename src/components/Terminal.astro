@@ -1,0 +1,54 @@
+---
+import Command from './Command.astro'
+import Mark from './Mark.astro'
+---
+<section id="terminal">
+  <div class="intro">
+    <h2><Mark name="terminal"/>In the terminal</h2>
+    <p>Real frames exported from <code>truffe-tui</code>. Play the five-step acquisition sequence or jump straight to noisy, colliding, and empty captures.</p>
+  </div>
+  <div class="tabs" role="group" aria-label="Terminal capture">
+    {['+3,750 Hz CFO', '−4 dB AWGN (Dawn light)', 'Collision', 'Noise only'].map((label,i) =>
+      <button aria-pressed={i===0}>{label}</button>)}
+  </div>
+  <label class="zoom">Terminal view
+    <select id="zoom">
+      <option value="0 0 1100 576">Full frame</option>
+      <option value="0 36 320 252">Rabasse</option>
+      <option value="330 36 770 252">PSS trace</option>
+      <option value="0 288 320 252">Candidate PCI</option>
+      <option value="330 288 340 252">Frequency</option>
+      <option value="680 288 420 252">SSS scores</option>
+    </select>
+  </label>
+  <div class="frame">
+    <svg id="screen" class="mono" role="img" viewBox="0 0 1100 576" aria-label="Terminal replay"></svg>
+  </div>
+  <div class="controls">
+    <button id="play" class="button">Play</button>
+    <button id="step">Step <Mark name="arrow"/></button>
+    <div id="progress" aria-hidden="true">{Array.from({ length: 5 }, () => <i/>)}</div>
+    <span id="status" role="status"></span>
+  </div>
+  <Command command="zig build demo -Dtui=true -Doptimize=safe"/>
+</section>
+<script>
+  import '../scripts/terminal'
+</script>
+<style>
+  .zoom { display: none }
+  @media(max-width: 1000px) {
+    .zoom { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem }
+    .zoom select { padding: .5rem; border: 1px solid var(--brass); background: var(--paper) }
+  }
+  .frame { margin-top: 1rem; padding: clamp(.35rem, 1.25vw, 1rem); border: 5px double #b48c50; outline: 2px solid #553621; background: #533826 }
+  #screen { width: 100%; display: block; white-space: pre; outline: 1px solid #bc9c68 }
+  .controls { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; margin-block: 1.5rem }
+  #play { min-width: 6rem; padding-block: .45rem }
+  #step { color: var(--blue); font-weight: 600 }
+  #status { color: var(--jade); margin-left: auto }
+  #progress { display: flex; flex: 1; align-items: center; gap: .3rem; max-width: 17rem }
+  #progress i { height: .25rem; background: var(--pale); flex: 1; transition: background-color .35s }
+  #progress i.on { background: var(--brass) }
+  @media(max-width: 680px) { #status { width: 100% } .controls { gap: .8rem } }
+</style>
