@@ -1,4 +1,5 @@
 import { runs, thresholds } from '../data/demo-runs.json'
+import { checkSize, loadReceiver, type LiveRun, type Receiver } from './receiver'
 
 const element = (id: string) => document.getElementById(id)!
 const select = element('capture') as HTMLSelectElement
@@ -9,7 +10,9 @@ const readout = element('readout')
 const advance = element('advance')
 const number = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 })
 const hz = (n: number) => (n >= .0005 ? '+' : '') + number(Math.abs(n) < .0005 ? 0 : n) + ' Hz'
-type Run = typeof runs[number]
+type SavedRun = typeof runs[number]
+type Run = SavedRun | LiveRun
+let run: Run
 let stage = 1
 
 function plot(name: string, marks: string, labels: (string | number)[], threshold?: number) {
@@ -55,7 +58,8 @@ function correlation(run: Run) {
     // Empty intervals have a sentinel index of zero, not a measured peak at sample zero.
     const start = Math.ceil(i * run.windows / scores.length)
     const end = Math.ceil((i+1) * run.windows / scores.length)-1
-    const location = scores[i] ? 'Sample ' + number(indices[i]) : `Samples ${number(start)}–${number(end)}`
+    const location = scores[i] ? 'Sample ' + number(indices[i])
+      : end < start ? 'Empty interval' : `Samples ${number(start)}–${number(end)}`
     readout.textContent = `${location} · Score ${scores[i].toFixed(4)}`
     slider.setAttribute('aria-valuetext', readout.textContent)
   }
@@ -77,47 +81,62 @@ function frequency(run: Run, trace: NonNullable<Run['cfo_trace']>) {
   readout.textContent = `Coarse ${hz(trace.coarse_hz)} → Pass 1 ${hz(trace.first_pass_hz)} → Pass 2 ${hz(trace.second_pass_hz)}`
 }
 
-function verdict(run: Run) {
-  const peak = run.candidates[0]
-  if (!peak) return 'No signal'
-  return peak.pci === null ? 'Ambiguous PSS' : 'PCI ' + peak.pci
+function rejection(peak: Run['candidates'][number] | undefined) {
+  if (!peak) return ['No peak', `The best PSS score was ${run.max_score.toFixed(4)}. No window reached the 0.15 threshold.`]
+  switch (peak.status) {
+    case 'ambiguous_pss':
+      return ['Ambiguous PSS', `Two identities scored ${peak.score.toFixed(4)} and ${peak.competing_nid2_score.toFixed(4)}. Neither won by 2×.`]
+    case 'incomplete_window':
+      return ['Short capture', 'The recording ends before the full SSS window. Include at least 1,608 samples from the PSS start.']
+    case 'pss_only':
+      return ['PSS only', 'The secondary signal fell below the energy or score threshold.']
+    case 'ambiguous_sss':
+      return ['Ambiguous SSS', 'The best SSS score fell short of twice the runner-up.']
+  }
+}
+
+function broadcast(live: LiveRun) {
+  const { mib } = live
+  if (!mib) return '<p class="mono">No complete PCI candidate for PBCH.</p>'
+  const label = `MIB · PCI ${mib.pci} · Sample ${number(mib.sample_index)}`
+  if (!mib.crc_ok) return `<p class="mono rejected">${label}<br>PBCH validation failed.</p>`
+  return `<p class="mono mib">${label}<br>CRC-24C PASS<br>SFN ${mib.sfn} · SSB index ${mib.ssb_index}<br>k_SSB ${mib.k_ssb} · PDCCH ${mib.pdcch_config_sib1}</p>`
 }
 
 function render() {
-  const run = runs.find(r => r.id === select.value)!
   const peak = run.candidates[0]
   const trace = run.cfo_trace
   const samples = number(run.sample_count)
-  const rejected = !peak || peak.pci === null
-  const reason = !peak
-    ? `The best score was ${run.max_score}, below the PSS threshold. No peak survived.`
-    : `Two identities scored ${peak.score.toFixed(4)} and ${peak.competing_nid2_score.toFixed(4)}. Neither won by 2×.`
-  let headline = verdict(run)
+  const rejected = rejection(peak)
+  let headline = rejected ? rejected[0] : 'PCI ' + peak.pci
   let description = ''
   let detail = ''
 
   if (stage === 0) {
-    headline = run.duration_ms + ' ms'
+    headline = number(run.duration_ms) + ' ms'
     description = 'Truffe slides a 512-sample window along the recording, one sample at a time.'
     detail = number(run.windows) + ' complete windows'
     plot('I/Q recording · sample extent', `
       <path d="M0 100H1000" stroke="var(--blue)" stroke-width="3" pathLength="1" class="ink-stroke"/>
       ${Array.from({ length: 65 }, (_, i) => `<path d="M${i*1000/64} 100v-${i%8 ? 12 : 36}" stroke="var(--blue)"/>`).join('')}
       <rect y="110" width="${512000/run.sample_count}" height="28" fill="var(--red)"/>`, [0,'Samples',samples])
-    readout.textContent = 'First window in red · 7.68 MS/s · cf32_le'
+    const rate = 'sample_rate_hz' in run ? run.sample_rate_hz / 1e6 : 7.68
+    readout.textContent = `First window in red · ${rate} MS/s · cf32_le`
   } else if (stage === 2 && trace) {
     frequency(run, trace)
     headline = hz(trace.final_hz)
     description = 'The red bar marks the coarse frequency estimate. Truffe compares the phase of the two PSS halves twice to refine it.'
     detail = 'Peak at sample ' + number(peak.sample_index)
-  } else if (stage === 3 && run.sss_spectrum && peak?.sss_score && peak.competing_nid1_score) {
+  } else if (stage === 3 && run.sss_spectrum && peak) {
     const lines = run.sss_spectrum.map((score,i) =>
       `<path d="M${(i+.5)*1000/336} 200v-${score*200}" stroke="${i===peak.n_id_1?'var(--red)':'currentColor'}" stroke-width="${i===peak.n_id_1?3:1.6}"/>`)
     plot('SSS spectrum · 336 hypotheses', lines.join(''), [0,'SSS identity',335], thresholds.sss_score)
-    headline = (peak.sss_score / peak.competing_nid1_score).toFixed(2) + '×'
-    description = 'The winning sequence must score at least twice as high as the runner-up. The red line marks the winner.'
-    detail = `SSS identity ${peak.n_id_1} · PSS identity ${peak.n_id_2}`
-    readout.textContent = `Winner ${peak.sss_score.toFixed(4)} · Runner-up ${peak.competing_nid1_score.toFixed(4)}`
+    const best = peak.sss_score ?? Math.max(...run.sss_spectrum)
+    const second = peak.competing_nid1_score
+    headline = 'SSS ' + best.toFixed(4)
+    description = rejected ? rejected[1] : 'The red line marks the winner. Its score must reach 0.15 and beat every other identity by at least 2×.'
+    detail = rejected ? 'No PCI assigned to this peak.' : `SSS identity ${peak.n_id_1} · PSS identity ${peak.n_id_2}`
+    readout.textContent = `Best ${best.toFixed(4)}` + (second ? ` · Runner-up ${second.toFixed(4)} · ${(best/second).toFixed(2)}×` : '')
   } else {
     correlation(run)
     if (stage === 1) {
@@ -125,8 +144,8 @@ function render() {
       description = 'Each of the 128 intervals keeps its highest score. Point at the trace or use the arrow keys to inspect a sample.'
       detail = peak ? 'PSS start · ' + run.candidates.map(c => number(c.sample_index)).join(' and ') : 'No retained peak'
     } else if (rejected) {
-      description = reason
-      detail = 'Search stopped before SSS. No PCI assigned.'
+      description = rejected[1]
+      detail = peak ? 'No PCI assigned to this peak.' : 'No PCI assigned.'
     } else {
       description = `The receiver combines both identities. 3 × ${peak.n_id_1} + ${peak.n_id_2} gives a candidate physical cell ID.`
       detail = run.candidates.map(c => `Sample ${number(c.sample_index)} · ${hz(c.cfo_hz)}`).join('<br>')
@@ -134,13 +153,14 @@ function render() {
   }
 
   const style = stage === 4 && !rejected ? 'verdict' : rejected && stage > 0 ? 'rejected' : ''
-  element('report').innerHTML = `<div><div class="large ${style}">${headline}</div><p>${description}</p><p class="mono">${detail}</p></div>`
+  const mib = stage === 4 && 'mib' in run ? broadcast(run) : ''
+  element('report').innerHTML = `<div><div class="large ${style}">${headline}</div><p>${description}</p><p class="mono">${detail}</p>${mib}</div>`
   advance.querySelector('span')!.textContent = stage === 4 ? 'Start again' : 'Next · ' + tabs[stage+1].textContent
   tabs.forEach((tab,i) => tab.setAttribute('aria-pressed', String(i===stage)))
-  groundTruth(run)
+  if ('truth' in run) groundTruth(run)
 }
 
-function groundTruth(run: Run) {
+function groundTruth(run: SavedRun) {
   const expected = run.truth?.expected
   const injected = expected ? `PCI ${expected.pci} at sample ${number(expected.sample_index)}, ${hz(expected.cfo_hz)}.`
     : run.id === 'collision' ? 'Equal-power PCIs 127 and 128 at sample 4,096.'
@@ -153,9 +173,115 @@ function groundTruth(run: Run) {
     : 'This multi-burst capture has no single-burst truth manifest, so the evaluator skipped it.'
 }
 
+const lab = element('lab') as HTMLFormElement
+const field = (id: string) => element(id) as HTMLInputElement
+const profile = element('profile') as HTMLSelectElement
+const source = element('source') as HTMLSelectElement
+const burst = element('burst') as HTMLFieldSetElement
+const runtime = element('runtime')
+const cfo = field('cfo')
+const snr = element('snr') as HTMLSelectElement
+const channel = element('channel') as HTMLSelectElement
+let receiver: Promise<Receiver> | undefined
+
+function showEvidence(visible: boolean) {
+  element('evidence').hidden = element('stages').hidden = !visible
+}
+
+function configure() {
+  const limit = profile.value === '0' ? 7500 : 15000
+  if (Number(cfo.max) !== limit) {
+    cfo.min = String(-limit)
+    cfo.max = String(limit)
+    if (Math.abs(cfo.valueAsNumber) > limit) cfo.valueAsNumber = Math.sign(cfo.valueAsNumber) * limit
+  }
+
+  burst.hidden = burst.disabled = source.value !== 'burst'
+  element('local').hidden = source.value !== 'file'
+  element('hint').textContent = source.value === 'file'
+    ? 'Match the profile to your recording. Use 512 to 16,384 little-endian float32 I/Q pairs (128 KiB maximum).'
+    : source.value === 'noise' ? 'The same seed replays the same noise on every run.'
+    : `CFO range ±${number(limit)} Hz. Try Dense 6-tap with clean input, then switch the equalizer on and compare the SSS score.`
+}
+
+async function runLive() {
+  configure()
+  runtime.classList.remove('error')
+  showEvidence(false)
+  if (!lab.reportValidity()) {
+    runtime.textContent = 'Check the highlighted field.'
+    return
+  }
+
+  try {
+    if (!receiver) {
+      runtime.textContent = 'Loading WebAssembly (111 KiB)...'
+      receiver = fetch('/wasm/truffe.wasm').then(loadReceiver).catch(error => {
+        receiver = undefined
+        throw error
+      })
+    }
+    const rx = await receiver
+    if (lab.hidden) return
+
+    const code = Number(profile.value)
+    const eq = field('equalize').checked
+    if (source.value === 'file') {
+      const file = field('samples').files?.[0]
+      if (!file) {
+        runtime.textContent = 'Choose a local capture to run.'
+        return
+      }
+      checkSize(file.size, rx.maxSamples)
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      if (lab.hidden || source.value !== 'file' || file !== field('samples').files?.[0]) return
+      run = rx.run(code, bytes, eq)
+    } else {
+      run = rx.run(code, source.value === 'noise' ? 'noise' : {
+        pci: field('pci').valueAsNumber, cfo: cfo.valueAsNumber,
+        channel: Number(channel.value), snr: snr.value === '' ? null : Number(snr.value),
+        sfn: field('sfn').valueAsNumber,
+      }, eq)
+    }
+
+    const score = run.candidates[0]?.sss_score
+    runtime.textContent = `Truffe ran in ${run.elapsed.toFixed(2)} ms in WebAssembly (small)` +
+      (score == null ? '' : ` · SSS ${score.toFixed(4)}`)
+    showEvidence(true)
+    render()
+  } catch (error) {
+    runtime.classList.add('error')
+    runtime.textContent = error instanceof Error ? error.message : 'Could not run the receiver.'
+  }
+}
+
+function showSaved() {
+  run = runs.find(r => r.id === select.value)!
+  render()
+}
+
+function mode(live: boolean) {
+  lab.hidden = !live
+  element('saved').hidden = live
+  element('saved-mode').setAttribute('aria-pressed', String(!live))
+  element('live-mode').setAttribute('aria-pressed', String(live))
+  element('truth').hidden = live || !reveal.checked
+  if (live) {
+    stage = 4
+    void runLive()
+  } else {
+    stage = 1
+    showEvidence(true)
+    showSaved()
+  }
+}
+
+element('live-mode').onclick = () => mode(true)
+element('saved-mode').onclick = () => mode(false)
+lab.onchange = runLive
+lab.onsubmit = event => { event.preventDefault(); void runLive() }
 tabs.forEach((tab,i) => tab.onclick = () => { stage = i; render() })
-select.onchange = render
+select.onchange = showSaved
 advance.onclick = () => { stage = (stage+1) % tabs.length; render() }
 reveal.onchange = () => element('truth').hidden = !reveal.checked
-element('truth').hidden = !reveal.checked
-render()
+mode(false)

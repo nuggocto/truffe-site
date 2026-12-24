@@ -11,12 +11,12 @@ import Release from '../components/Release.astro'
 <Layout>
   <div class="folio">
     <div class="opening">
-      <div class="eyebrow"><Divider/> Truffe v0.1.0</div>
+      <div class="eyebrow"><Divider/> Truffe v1.0.0</div>
       <h1>Find the signal<br/><em>in the noise.</em></h1>
-      <p>Named after the French word for truffle, Truffe searches recorded 5G NR I/Q files for faint synchronization signals, estimates frequency offset, and recovers a candidate physical cell ID; written in Zig with zero core dependencies.</p>
+      <p>Truffe finds 5G NR cell IDs in recorded I/Q samples. It matches PSS, corrects frequency offset and scores SSS with optional <code>ma3_mmse</code> equalization. A CA-SCL Polar decoder (L=8) reads the master information block (MIB) from PBCH. Try it in your browser or use the receive-only SDR tool to record a signal for offline decoding.</p>
       <div class="actions">
-        <a class="button" href="#bench">Step through a capture <Mark name="arrow"/></a>
-        <a class="text-link" href="https://github.com/nuggocto/truffe">View on GitHub <Mark name="diagonal"/></a>
+        <a class="button" href="#bench">Try the receiver <Mark name="arrow"/></a>
+        <a class="text-link" href="https://github.com/nuggocto/truffe/tree/v1.0.0">View on GitHub <Mark name="diagonal"/></a>
       </div>
     </div>
     <figure class="painting">
@@ -26,8 +26,8 @@ import Release from '../components/Release.astro'
   </div>
   <ul class="imprint">
     <li><Mark name="zig"/>Zig 0.17.1</li>
-    <li><Mark name="cube"/>Zero core dependencies</li>
-    <li><Mark name="book"/>3GPP TS 38.211 / 38.213 Rel-17</li>
+    <li><Mark name="cube"/>15 kHz Case A · 30 kHz Case C</li>
+    <li><Mark name="book"/>Zero-import WebAssembly</li>
     <li><Mark name="balance"/>Apache-2.0</li>
   </ul>
   <Bench/>

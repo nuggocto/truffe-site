@@ -4,33 +4,36 @@ import Mark from './Mark.astro'
 // Rows follow the held-out sweeps in the receiver book. RMSE includes matches only.
 const snr = [-8, -6, -4, -2, 0, 3, 6, 10]
 const studies = [
-  { ms: 5, hits: 149, noise: 30,
+  { khz: 15, ms: 5, hits: 149, noise: 30,
     split: [265.61,611.76,464.82,383.11,316.47,239.81,142.98,99.16],
     cp: [2372.76,2264.72,978.18,522.79,472.22,357.59,174.66,129.92] },
-  { ms: 20, hits: 154, noise: 100,
+  { khz: 15, ms: 20, hits: 154, noise: 100,
     split: [633.93,505.66,385.16,370.34,296.11,224.79,134.93,83.45],
     cp: [1281.12,2200.37,1567.42,604.66,469.53,299.51,161.14,139.02] },
+  { khz: 30, ms: 20, hits: 151, noise: 100,
+    split: [1497.91,1061.34,818.69,806.66,554.80,462.78,413.21,172.71],
+    cp: [3281.30,2884.50,2315.53,1225.38,1135.67,688.46,538.54,174.77] },
 ]
 const x = (i: number) => (snr[i]+8)*24+8
-const y = (v: number) => 184-v*180/2500
+const y = (v: number) => 184-v*180/3500
 const timings = [
-  { name: 'Direct', safe: 690.291453, fast: 701.251695 },
-  { name: 'Scalar FFT', safe: 18.860946, fast: 19.368389 },
-  { name: 'SIMD FFT, 4 lanes', safe: 8.959298, fast: 9.274717 },
+  { name: 'Direct', safe: 1101.767310, fast: 1113.909809 },
+  { name: 'Scalar FFT', safe: 29.512876, fast: 30.775914 },
+  { name: 'SIMD FFT, 4 lanes', safe: 13.471662, fast: 14.422716 },
 ]
-const book = 'https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md'
+const book = 'https://github.com/nuggocto/truffe/blob/v1.0.0/docs/book.md'
 ---
 <section id="measurements">
   <div class="intro">
     <h2><Mark name="chart"/>Measurements</h2>
-    <p>Each study used 189 held-out recordings across nine signal-to-noise ratios and seven frequency offsets. Every correct ID had exact timing.</p>
+    <p>Each study used 189 held-out synthetic captures across nine signal-to-noise ratios and seven frequency offsets. Every correct ID had exact timing.</p>
   </div>
   <div class="split">
     <figure>
       <h3>PCI recovery</h3>
-      {studies.map(({ms,hits,noise}) =>
+      {studies.map(({khz,ms,hits,noise}) =>
         <div class="recovery">
-          <div class="pair"><span>{ms} ms</span><strong>{hits}/189</strong></div>
+          <div class="pair"><span>{khz} kHz · {ms} ms</span><strong>{hits}/189</strong></div>
           <svg aria-hidden="true" width="100%" height="16" viewBox="0 0 189 16" preserveAspectRatio="none">
             <rect width="189" height="16" fill="var(--pale)"/>
             <rect width={hits} height="16" fill="var(--jade)"/>
@@ -39,17 +42,23 @@ const book = 'https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md'
           <div class="muted">{189-hits} misses · 0 wrong PCIs · 0/{noise} noise false alarms</div>
         </div>
       )}
-      <figcaption>Both studies missed all 21 captures at −10 dB and recovered all 147 from −6 dB upward (2/21 and 7/21 at −8 dB). Zero false alarms across 30 and 100 noise captures cannot rule out rare tail events.</figcaption>
+      <p>Each study missed all 21 bursts at −10 dB and found all 147 at −6 dB and above. At −8 dB the counts were 2/21, 7/21 and 4/21 in the order shown. Rare false alarms remain possible.</p>
+      <h3>Multipath at 0 dB · known synchronization</h3>
+      <p>With timing, PSS identity and CFO supplied, <code>ma3_mmse</code> improved SSS recovery on both dense channels.</p>
+      <div class="pair result"><span>dense6 · six paths</span><strong>1/7 → 7/7</strong></div>
+      <div class="pair result"><span>dense8 · eight paths</span><strong>2/7 → 7/7</strong></div>
+      <p>The blind search stayed at 0/7 on both. The PSS scores were too low to start SSS scoring.</p>
+      <a href={book+'#pss-assisted-sss-equalization'}>See the paired trials ↗</a>
     </figure>
     <figure class="errors">
       <h3>Frequency error · RMSE in Hz</h3>
       <div class="pair legend"><span>● Split-half</span><span>◆ Cyclic prefix</span></div>
-      {studies.map(({ms,split,cp}) =>
+      {studies.map(({khz,ms,split,cp}) =>
         <div class="sweep">
-          <span>{ms} ms</span>
+          <span>{khz} kHz<br/>{ms} ms</span>
           <div>
-            <svg viewBox="0 0 448 192" role="img" aria-label={ms+' ms. Split-half error is lower than cyclic-prefix error at every SNR with a match.'}>
-              {[0,500,1000,1500,2000,2500].map(v=><path d={'M8 '+y(v)+'h432'} stroke="var(--pale)"/>)}
+            <svg viewBox="0 0 448 192" role="img" aria-label={khz+' kHz, '+ms+' ms. Split-half error is lower than cyclic-prefix error at every SNR with a match.'}>
+              {[0,500,1000,1500,2000,2500,3000,3500].map(v=><path d={'M8 '+y(v)+'h432'} stroke="var(--pale)"/>)}
               {snr.map((_,i)=><path d={'M'+x(i)+' 4v180'} stroke="var(--pale)"/>)}
               {[cp,split].map((series,s)=>
                 <g fill="currentColor" color={s?'var(--jade)':'var(--red)'}>
@@ -65,39 +74,64 @@ const book = 'https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md'
           </div>
         </div>
       )}
-      <figcaption>Each horizontal rule marks 500 Hz, from 0 to 2,500 Hz. Only matches count. The first 5 ms point rests on two captures.</figcaption>
+      <figcaption>Each horizontal rule marks 500 Hz, from 0 to 3,500 Hz. Only matches count. The first 5 ms point rests on two captures.</figcaption>
       <a href={book+'#held-out-complete-ssbs'}>See the error tables ↗</a>
     </figure>
   </div>
   <div class="split lower">
     <figure>
       <h3>CPU benchmark · median wall time</h3>
-      <p>20 ms of preloaded I/Q samples with a synchronization block. Shorter bars mean a faster search.</p>
+      <p>20 ms of preloaded 15 kHz I/Q samples with a synchronization block. Shorter bars mean a faster search.</p>
       <div class="pair legend"><span>● safe</span><span>◆ fast</span></div>
       {timings.map(({ name, safe, fast }) =>
         <div class="timing">
           <strong>{name}</strong>
           {[safe,fast].map((value,i) =>
             <div class="pair mono">
-              <svg width="100%" height="12" viewBox="0 0 720 12" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0 6H720" stroke="var(--pale)"/>
+              <svg width="100%" height="12" viewBox="0 0 1150 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 6H1150" stroke="var(--pale)"/>
                 <rect width={value} height="12" fill={i?'var(--red)':'var(--jade)'}/>
               </svg>
               <span>{i?'fast':'safe'} {value.toFixed(value<10?2:1)} ms</span>
             </div>)}
         </div>)}
-      <figcaption>Four SIMD lanes cut the safe search time by about 77×. The profiler peaked at 11,696 KiB in safe mode and 8,248 KiB in fast mode.</figcaption>
+      <figcaption>Four SIMD lanes cut the safe search time by about 82×. The profiler peaked at 11,248 KiB in safe mode and 7,964 KiB in fast mode.</figcaption>
     </figure>
     <div>
       <h3>What the clock measured</h3>
-      <p>Measured on an Intel Core Ultra 9 288V under x86_64 Linux with Zig 0.17.1: five timed trials for direct correlation and 25 for each FFT search.</p>
-      <p>These timings cover in-memory search only, excluding file I/O and startup. Running faster than 20 ms offline does not make Truffe a real-time SDR receiver.</p>
+      <p>On an Intel Core Ultra 9 288V running x86_64 Linux and Zig 0.17.1, the profiler timed five direct searches and 25 searches per FFT method.</p>
+      <p>At 30 kHz, a 20 ms recording contains 307,200 samples. The four-lane SIMD search took <strong>29.4 ms</strong> in <code>safe</code> mode (median wall time).</p>
+      <p>These offline searches exclude startup and file I/O. They do not measure real-time SDR reception.</p>
       <a href={book+'#release-profiling'}>Read the profiling notes ↗</a>
-      <h3>Published SDR recordings</h3>
-      <p>Truffe found <strong>PCI 1007</strong> twice in Golden Sniffer's 50 ms recording, 20 ms apart. Consecutive slices of the Menkuec / Estévez recording yielded <strong>PCI 1</strong> on 14 occasions, about 10 ms apart.</p>
-      <p>Neither source confirms outdoor antenna reception from a commercial tower.</p>
-      <a href={book+'#reproduce-the-measurements'}>Reproduce the capture searches ↗</a>
     </div>
+  </div>
+  <div class="lower">
+    <h3>Published SDR recordings</h3>
+    <p>In three recordings, the strongest pair of bursts passed CRC-24C exactly 20.000 ms apart. The system frame number (SFN) advanced by two each time.</p>
+    <div class="split records">
+      <div>
+        <h3>Golden Sniffer · 15 kHz</h3>
+        <p><strong>PCI 1007</strong> · SFN 642, 644 · SSB 0 · k_SSB 10</p>
+        <p>Re-encoding the first block matched 864/864 channel bits. The center frequency lies in both n2 and n25. The source leaves the band unspecified.</p>
+      </div>
+      <div>
+        <h3>Menkuec / Estévez · n3 · 15 kHz</h3>
+        <p><strong>PCI 1</strong> · 14 occasions · about 10 ms apart</p>
+        <p>Truffe keeps eight peaks per search. Consecutive slices of this 143.26 ms file revealed all 14. The study reports timing and PCI only.</p>
+      </div>
+      <div>
+        <h3>Orange Spain · n78 · 30 kHz</h3>
+        <p><strong>PCI 793</strong> · SFN 750, 752 · SSB 5 · k_SSB 22</p>
+        <p>The strongest pair began at samples 31,249 and 338,449. A second cell, PCI 794, repeated at the same interval.</p>
+      </div>
+      <div>
+        <h3>Vodafone Spain · n78 · 30 kHz</h3>
+        <p><strong>PCI 690</strong> · SFN 584, 586 · SSB 6 · k_SSB 6</p>
+        <p>The strongest pair began at samples 1,967 and 309,167. Seven of the eight retained peaks yielded a valid MIB.</p>
+      </div>
+    </div>
+    <p>Outdoor antennas in Murcia captured the two commercial n78 broadcasts. The operator names come from the recording metadata. A PCI alone cannot identify a network.</p>
+    <a href={book+'#reproduce-the-measurements'}>Reproduce the 15 kHz searches ↗</a> · <a href={book+'#outdoor-n78-recordings-in-murcia'}>Reproduce the Murcia results ↗</a>
   </div>
 </section>
 <style>
@@ -106,14 +140,19 @@ const book = 'https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md'
   .recovery svg { display: block; margin-block: .4rem }
   .legend { justify-content: start; color: var(--jade); margin-top: .7rem; flex-wrap: wrap }
   .legend span+span { color: var(--red) }
-  .sweep { display: grid; grid-template-columns: 3.5rem 1fr; align-items: center; margin-top: 1rem }
+  .sweep { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; margin-top: 1rem }
   .sweep svg { display: block; width: 100%; max-height: 155px; margin-inline: auto }
   .sweep>div { width: min(100%, 360px) }
   .lower { margin-top: 3rem; padding-top: 3rem; border-top: 1px solid var(--rule) }
   .lower p, figcaption { margin: .75rem 0 }
-  .lower a+h3 { margin-top: 2rem }
+  .recovery strong, .result strong, .records strong { color: var(--jade); white-space: nowrap }
+  figure p+h3 { margin-top: 2rem }
+  figure p { margin-block: .75rem }
+  .result { border-block-start: 1px solid var(--pale); padding-block: .5rem }
+  .records { row-gap: 1.25rem; margin-block: 1.5rem }
+  .records>div { border-top: 1px solid var(--rule); padding-top: 1rem }
   .timing { margin: 1rem 0 }
-  .timing span { white-space: pre; text-align: right; min-width: 13ch }
+  .timing span { white-space: pre; text-align: right; min-width: 15ch }
   .timing .pair { color: var(--jade) }
   .timing .pair+.pair { color: var(--red) }
 </style>

@@ -2,30 +2,34 @@
 import Command from './Command.astro'
 import Divider from './Divider.astro'
 const repo = 'https://github.com/nuggocto/truffe'
-const release = repo + '/blob/v0.1.0/'
+const release = repo + '/blob/v1.0.0/'
 ---
 <section class="split" id="changelog">
   <div>
     <h2>Run locally</h2>
     <p>Start on Linux with <a href="https://ziglang.org/download/">Zig 0.17.1</a> on your path. The headless tools need only the standard library.</p>
-    <Command command={`git clone --branch v0.1.0 ${repo}.git
+    <Command command={`git clone --branch v1.0.0 ${repo}.git
 cd truffe
 zig build test
 zig build -Doptimize=safe`}/>
-    <p>The optional terminal demo fetches Vaxis. Press <code>1</code>–<code>6</code> to pick a capture, <code>g</code> to reveal truth, <code>t</code> to swap Dragon/Dawn themes, and <code>q</code> to quit.</p>
-    <Command command="zig build demo -Dtui=true -Doptimize=safe"/>
+    <p>Simulate a receive-only capture in a new directory. Look for PCI 127 and system frame number 642 in the decoded MIB.</p>
+    <Command command={`zig build capture -Doptimize=safe -- rx --simulate --pci 127 --sfn 642
+./zig-out/bin/truffe decode rx/capture.json --equalize`}/>
+    <p>Build the zero-import WebAssembly receiver in <code>small</code> mode or launch the optional Vaxis demo. Press <code>1</code> to <code>6</code> to choose a capture and <code>q</code> to quit.</p>
+    <Command command={`zig build wasm
+zig build demo -Dtui=true -Doptimize=safe`}/>
   </div>
   <div>
-    <h2>Changelog <em>0.1.0</em></h2>
-    <p>The first release searches offline captures for PSS timing and CFO, then tests 336 SSS identities per accepted peak. It reports up to eight candidates and leaves the PCI unset when evidence is weak, ambiguous or incomplete.</p>
+    <h2>Changelog <em>1.0.0</em></h2>
+    <p>Truffe now reads the broadcast message after it finds a cell. In each outdoor recording from Murcia, the strongest pair of MIBs came 20 ms apart.</p>
     <ul>
-      <li><code>generate</code>, <code>inspect</code>, <code>detect</code> and <code>compare</code> cover the capture workflow. Reports support JSON and CSV. Only the evaluator reads ground truth.</li>
-      <li>The converter handles raw SDR files and checks single-channel SigMF metadata. Schema v3 accepts <code>cf32_le</code> samples up to 16 MiB.</li>
-      <li>Tests pin the FR1 Case A profile, Release 17 v17.11.0, all 31 independent fixture files and the seven-point CFO grid. Both score thresholds are 0.15 with a 2× margin. The PSS and SSS energy floors are 1e-12 and 5.12e-10.</li>
-      <li>Direct and FFT searches agree within the <a href={release+'docs/book.md#release-profiling'}>published tolerances</a>. The optional Vaxis demo replays a search and exports HTML snapshots.</li>
-      <li>The <a href="#measurements">release studies</a> recovered 149/189 and 154/189 PCIs. All −10 dB trials failed, as did the dense six- and eight-tap tests at 0 dB. Published recordings yielded PCIs 1007 and 1.</li>
+      <li>Case C adds 30 kHz spacing and a ±15 kHz frequency search. Both FR1 profiles use the same PSS and SSS thresholds.</li>
+      <li><code>--equalize</code> estimates multipath fading from the PSS before scoring the SSS. The default scorer remains available for weak signals.</li>
+      <li><code>decode</code> uses PBCH pilots and an eight-path Polar decoder to recover the MIB. Failed checks leave the fields empty.</li>
+      <li><code>capture</code> records a bounded stream from an SDR pipe or a seeded simulator. It can remove DC, shift the signal and reduce the sample rate before saving.</li>
+      <li><code>zig build wasm</code> builds the same receiver for the <a href="#bench">live lab</a>. It accepts synthetic bursts and local I/Q files up to 128 KiB.</li>
     </ul>
-    <a href={release+'CHANGELOG.md'}>Full changelog ↗</a>
+    <a href={repo+'/tree/v1.0.0'}>Source at v1.0.0 ↗</a> · <a href={release+'CHANGELOG.md'}>Full changelog ↗</a>
   </div>
 </section>
 <footer>

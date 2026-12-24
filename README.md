@@ -1,6 +1,6 @@
 # Truffe site
 
-Static Astro site for [Truffe 0.1.0](https://github.com/nuggocto/truffe/tree/v0.1.0). The production URL is https://truffe.nuggocto.com.
+Static Astro site for [Truffe 1.0.0](https://github.com/nuggocto/truffe/tree/v1.0.0). The production URL is https://truffe.nuggocto.com.
 
 ## Local development
 
@@ -16,6 +16,7 @@ Open the address printed by Astro. Stop the development server with Ctrl+C.
 ```sh
 bun run art
 bun run check
+bun test
 bun run build
 bun run preview
 ```
@@ -37,6 +38,8 @@ Add the custom domain in Pages and follow its DNS instructions. The site needs n
 
 ## Receiver data
 
-The bench reads six precomputed runs from `src/data/demo-runs.json`. Its sample plot shows the recording extent. The PSS plot keeps the strongest score in each of 128 intervals. The browser does no DSP. The repetition and collision exports lack evaluator reports, so their injected bursts come from the receiver book.
+The bench reads six precomputed runs from `src/data/demo-runs.json`. Its sample plot shows the recording extent. The PSS plot keeps the strongest score in each of 128 intervals. The repetition and collision exports lack evaluator reports, so their injected bursts come from the receiver book.
 
-The terminal replays eight exported 110 × 32 frames from `src/data/tui-frames.json`. On narrow screens the view selector can enlarge a single panel. The plots in `src/components/Measurements.astro` use the [held-out studies](https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md#seeded-5-ms-study) and the [benchmark snapshot](https://github.com/nuggocto/truffe/blob/v0.1.0/docs/plots/benchmark_snapshot.zon). Update the exports, plot values and release copy together when changing versions.
+Selecting Live WebAssembly downloads `public/wasm/truffe.wasm` once. The receiver generates a seeded burst or reads a local file of up to 16,384 complex samples. See the [site book](docs/book.md) for the file format, timing boundary and release update procedure.
+
+The terminal replays eight exported 110 × 32 frames from `src/data/tui-frames.json`. On narrow screens the view selector can enlarge a single panel. The plots in `src/components/Measurements.astro` use the [held-out studies](https://github.com/nuggocto/truffe/blob/v1.0.0/docs/book.md#seeded-5-ms-study) and the [benchmark snapshot](https://github.com/nuggocto/truffe/blob/v1.0.0/docs/plots/benchmark_snapshot.zon). Update the exports, plot values and release copy together when changing versions.

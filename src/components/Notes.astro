@@ -4,26 +4,36 @@ import Mark from './Mark.astro'
 <section id="how">
   <div class="intro">
     <h2><Mark name="compass"/>How it works</h2>
-    <p>Truffe started with a simple question: how far can an offline 5G NR sync receiver go in plain Zig, using only the standard library?</p>
+    <p>The receiver needs a centered synchronization block. It finds the timing and frequency on its own. Only the evaluator sees the answer.</p>
   </div>
   <div class="split">
     <div>
       <dl>
-        <dt>Read the I/Q samples</dt>
-        <dd>Start with a recording centered on the synchronization block. Truffe expects FR1 Case A, 15 kHz spacing, normal cyclic prefixes and 7.68 million complex samples per second.</dd>
+        <dt>Choose the sample rate</dt>
+        <dd>Use 7.68 MS/s for 15 kHz Case A or 15.36 MS/s for 30 kHz Case C. Doubling both the spacing and the rate leaves 512 samples per useful symbol. Both profiles share the same normalized templates.</dd>
         <dt>Find the primary signal</dt>
-        <dd>Correlate each window with three primary synchronization signals (PSS) at seven frequencies. Keep up to eight peaks at least 512 samples apart.</dd>
-        <dt>Measure the frequency offset</dt>
-        <dd>The coarse grid spans ±7,500 Hz. The phase difference between two halves of the PSS gives a finer estimate of carrier-frequency offset (CFO). Correct the offset and repeat.</dd>
-        <dt>Extract the secondary signal</dt>
-        <dd>Advance 1,096 samples to the useful part of the Case A OFDM symbol. Correct its frequency, run a 512-point FFT and take the 127 secondary synchronization signal (SSS) bins.</dd>
-        <dt>Decide whether to report a PCI</dt>
-        <dd>Score 336 SSS sequences. Non-coherent scoring ignores a common phase rotation. A clear winner and the PSS identity give one of 1,008 physical cell IDs. Cells can reuse an ID.</dd>
+        <dd>Truffe tests three primary synchronization signals (PSS) at seven frequencies per window. It keeps up to eight peaks at least 512 samples apart.</dd>
+        <dt>Refine the carrier-frequency offset (CFO)</dt>
+        <dd>The grid spans ±7,500 Hz in Case A and ±15,000 Hz in Case C. Truffe measures the phase change between the two PSS halves, corrects the offset and repeats the measurement.</dd>
+        <dt>Read the secondary signal</dt>
+        <dd>The secondary synchronization signal (SSS) starts 1,096 samples after the PSS. A 512-point FFT gives 127 sync bins. Optional <code>ma3_mmse</code> equalization uses the PSS to correct fading across those bins.</dd>
+        <dt>Identify the cell</dt>
+        <dd>Truffe tests 336 SSS sequences for the winning PSS. Together the two identities give one of 1,008 physical cell IDs (PCIs). Cells can reuse an ID.</dd>
+        <dt>Decode the broadcast channel (PBCH)</dt>
+        <dd>Reference signals give the block timing and a channel estimate for each symbol. The CA-SCL Polar decoder keeps eight paths (L=8). Truffe reports the MIB only after CRC-24C and consistency checks pass.</dd>
       </dl>
     </div>
     <div class="lessons">
       <h2>What we learned</h2>
       <details open>
+        <summary>Phase can jump between symbols</summary>
+        <p>On real broadcasts, the phase can step at each OFDM symbol boundary (TS 38.211 §5.4). Adding pilots across symbols can cancel the signal. Truffe compares adjacent DM-RS pilots within each symbol by lag-1 differential correlation, then interpolates the channel separately for each symbol.</p>
+      </details>
+      <details>
+        <summary>When does equalization help?</summary>
+        <p>With timing, PSS identity and CFO supplied, <code>ma3_mmse</code> raised SSS recovery at 0 dB from 1/7 to 7/7 on six paths and from 2/7 to 7/7 on eight. The blind search missed every one of those bursts. No PSS peak reached the equalizer.</p>
+      </details>
+      <details>
         <summary>Your own generator can hide your own bugs</summary>
         <p>Give the generator and the detector the same flipped sign or index bug and every round trip still passes. Truffe keeps a separate carrier-summing fixture tool and checks its PSS/SSS signs and full 4×240 SSB grids against OCUDU.</p>
       </details>
@@ -39,12 +49,8 @@ import Mark from './Mark.astro'
         <summary>A strong impulse can erase a weak signal</summary>
         <p>Subtracting a large impulse from a running energy sum can lose the small remainder to rounding. A van Herk–style scan adds the suffix of one chunk to the prefix of the next. It never has to subtract the impulse.</p>
       </details>
-      <details>
-        <summary>Dense multipath breaks an unequalized SSS</summary>
-        <p>On mild 2-tap channels Truffe recovers 7/7 PCIs down to 0 dB. On dense 6- and 8-tap channels at 0 dB, frequency-selective fading drops PSS below 0.15 before SSS runs. Even with exact timing and frequency handed in, unequalized SSS recovers only 1/7 and 2/7.</p>
-      </details>
-      <p class="limit">Truffe works offline. It has no channel equalizer, live SDR input or PBCH, MIB or SIB decoder. A PCI alone cannot identify an operator.</p>
-      <a href="https://github.com/nuggocto/truffe/blob/v0.1.0/docs/book.md">Read the receiver book ↗</a>
+      <p class="limit">Truffe works offline. It does no SIB1 decoding, LDPC coding or transmission. A PCI alone cannot identify an operator.</p>
+      <a href="https://github.com/nuggocto/truffe/blob/v1.0.0/docs/book.md">Read the receiver book ↗</a>
     </div>
   </div>
 </section>

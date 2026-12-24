@@ -9,3 +9,7 @@
 
 /art/*
   Cache-Control: public, max-age=86400
+
+/wasm/*
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=0, must-revalidate
